@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Markdown to HTML editor</title>
+<meta name="claude:search" content="A Markdown to HTML converter and editor. Type or open a Markdown file, see a live preview or the HTML source, then copy or download the result. Split-pane layout with a formatting toolbar.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono&family=Source+Serif+4:wght@400;700&display=swap">
+<style>
+:root{--bg:#e8ecf1;--paper:#fff;--ink:#17202e;--mute:#566275;--line:#c5cdd8;--accent:#1f4fd1;--on:#fff;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121824;--paper:#1a2231;--ink:#e3e9f3;--mute:#9aa7bb;--line:#323d51;--accent:#8aabff;--on:#0e1526;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#121824;--paper:#1a2231;--ink:#e3e9f3;--mute:#9aa7bb;--line:#323d51;--accent:#8aabff;--on:#0e1526;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.4 system-ui,sans-serif;display:flex;flex-direction:column}
+header{display:flex;flex-wrap:wrap;gap:6px;padding:10px;align-items:center}
+h1{font:700 18px "Source Serif 4",Georgia,serif;margin:0 auto 0 0}
+button{font:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:4px;padding:6px 10px;cursor:pointer}
+button.main,button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+main{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0 10px}
+section{display:flex;flex-direction:column;min-height:0;min-width:0;background:var(--paper);border:1px solid var(--line);border-radius:6px}
+.bar{display:flex;flex-wrap:wrap;gap:4px;padding:6px;border-bottom:1px solid var(--line)}
+textarea,#src{flex:1;min-height:0;margin:0;padding:16px;border:0;resize:none;background:transparent;color:var(--ink);font:14px/1.6 "IBM Plex Mono",ui-monospace,monospace;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+#wrap{flex:1;min-height:0;overflow:auto;contain:paint}
+[hidden]{display:none!important}
+footer{padding:6px 12px;color:var(--mute)}
+#mob{display:none}
+@media (max-width:700px){main{grid-template-columns:1fr}#mob{display:inline-block}main:not(.pv) #out,main.pv #in{display:none}}
+</style>
+</head>
+<body>
+<header>
+<h1>Markdown to HTML</h1>
+<button id="mob">Show preview</button>
+<button id="open">Open .md</button>
+<button id="savemd">Download .md</button>
+<button id="copy">Copy HTML</button>
+<button id="save" class="main">Download HTML</button>
+<input id="file" type="file" accept=".md,.markdown,.txt" hidden>
+</header>
+<main>
+<section id="in">
+<div class="bar" id="tools"></div>
+<textarea id="md" aria-label="Markdown source" spellcheck="false" placeholder="Type Markdown here, or open a .md file."></textarea>
+</section>
+<section id="out">
+<div class="bar"><button id="tp" aria-pressed="true">Preview</button><button id="ts" aria-pressed="false">HTML source</button></div>
+<div id="wrap"><div id="host"></div></div>
+<pre id="src" tabindex="0" hidden></pre>
+</section>
+</main>
+<footer id="status" role="status"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3.5.0/dist/purify.min.js"></script>
+<script>
+const $=id=>document.getElementById(id),md=$('md');
+const base='body,.doc{font:17px/1.65 "Source Serif 4",Georgia,serif}h1,h2,h3{line-height:1.25}pre,code{font-family:"IBM Plex Mono",monospace;font-size:.88em}pre{padding:12px;border:1px solid #8886;border-radius:4px;overflow:auto}table{border-collapse:collapse;display:block;overflow:auto}td,th{border:1px solid #8888;padding:4px 10px}blockquote{margin-left:0;padding-left:14px;border-left:3px solid #8888}img{max-width:100%}';
+const root=$('host').attachShadow({mode:'open'});
+root.innerHTML='<style>'+base+'.doc{padding:4px 20px;overflow-wrap:break-word}a{color:var(--accent)}</style><div class="doc"></div>';
+const doc=root.querySelector('.doc');
+let html='';
+function say(t){$('status').textContent=t}
+function render(){
+  if(!window.marked||!window.DOMPurify){say('The converter did not load. Check your connection and reload.');return}
+  html=DOMPurify.sanitize(marked.parse(md.value,{gfm:true}),{FORBID_TAGS:['style','form','button','textarea','select'],FORBID_ATTR:['style']});
+  doc.innerHTML=html;$('src').textContent=html;
+  const w=md.value.trim().split(/\s+/).filter(Boolean).length;
+  say(w+' words, '+md.value.length+' characters');
+  try{localStorage.setItem('draft',md.value)}catch(e){}
+}
+md.addEventListener('input',render);
+function wrap(a,b,ph){
+  const s=md.selectionStart,sel=md.value.slice(s,md.selectionEnd)||ph;
+  md.focus();
+  if(!document.execCommand('insertText',false,a+sel+b)){md.setRangeText(a+sel+b);render()}
+  md.setSelectionRange(s+a.length,s+a.length+sel.length);
+}
+[['Heading','## ','','Heading'],['Bold','**','**','bold text'],['Italic','*','*','italic text'],['Link','[','](https://)','link text'],['List','- ','','item'],['Quote','> ','','quote'],['Code','```\n','\n```','code'],['Table','| ',' | B |\n|---|---|\n| 1 | 2 |','A']].forEach(([n,a,b,p])=>{
+  const x=document.createElement('button');x.textContent=n;x.onclick=()=>wrap(a,b,p);$('tools').append(x);
+});
+md.addEventListener('keydown',e=>{
+  if((e.ctrlKey||e.metaKey)&&(e.key==='b'||e.key==='i')){e.preventDefault();const m=e.key==='b'?'**':'*';wrap(m,m,'text')}
+});
+md.addEventListener('scroll',()=>{
+  const w=$('wrap'),r=md.scrollTop/(md.scrollHeight-md.clientHeight||1);
+  w.scrollTop=r*(w.scrollHeight-w.clientHeight);
+});
+function tab(source){$('src').hidden=!source;$('wrap').hidden=source;$('ts').setAttribute('aria-pressed',source);$('tp').setAttribute('aria-pressed',!source)}
+$('tp').onclick=()=>tab(false);$('ts').onclick=()=>tab(true);
+$('mob').onclick=()=>{const p=document.querySelector('main').classList.toggle('pv');$('mob').textContent=p?'Show editor':'Show preview'};
+$('open').onclick=()=>$('file').click();
+$('file').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  const old=md.value;md.focus();md.select();
+  const text=await f.text();
+  if(!document.execCommand('insertText',false,text)){md.value=text}
+  render();say('Opened '+f.name+(old?'. Press Ctrl/Cmd+Z in the editor to undo.':''));e.target.value='';
+};
+async function save(filename,data){
+  try{
+    if(window.claude&&claude.use){
+      const d=await claude.use('downloads');
+      if(!d){say('Downloads are not available in this view.');return}
+      await d.save({filename,data});
+    }else{
+      const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data]));a.download=filename;a.click();
+    }
+  }catch(e){say('The file was not saved.')}
+}
+function full(){
+  const h=doc.querySelector('h1'),t=(h?h.textContent:'Document').replace(/&/g,'&amp;').replace(/</g,'&lt;');
+  return '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>'+t+'</title>\n<style>body{max-width:72ch;margin:2rem auto;padding:0 1rem}'+base+'</style>\n</head>\n<body>\n'+html+'</body>\n</html>\n';
+}
+$('save').onclick=()=>save('document.html',full());
+$('savemd').onclick=()=>save('document.md',md.value);
+$('copy').onclick=async()=>{
+  try{await navigator.clipboard.writeText(html);say('HTML copied.')}
+  catch(e){tab(true);document.querySelector('main').classList.add('pv');$('mob').textContent='Show editor';getSelection().selectAllChildren($('src'));say('Copy was blocked. The HTML is selected, so press Ctrl/Cmd+C.')}
+};
+let draft=null;
+try{draft=localStorage.getItem('draft')}catch(e){}
+md.value=draft!==null?draft:'# Hello\n\nType on the left and see **HTML** on the right.\n\n- [x] Live preview\n- [ ] Your content\n\n| Tool | Use |\n|---|---|\n| marked | converts |\n| DOMPurify | sanitizes |\n\n```\nprint("hi")\n```\n';
+render();
+</script>
+</body>
+</html>
